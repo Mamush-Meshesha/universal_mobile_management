@@ -1,0 +1,79 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/build-client"
+}
+
+model Build {
+  id                String      @id @default(uuid())
+  projectId         String
+  triggeredByUserId String
+  status            BuildStatus @default(QUEUED)
+  platform          Platform
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  deletedAt         DateTime?
+
+  artifacts  Artifact[]
+  diagnostic Diagnostic?
+  logs       BuildLog?
+
+  @@index([projectId, status, deletedAt])
+  @@index([status])
+}
+
+enum BuildStatus {
+  QUEUED
+  RUNNING
+  SUCCESS
+  FAILED
+  CANCELED
+}
+
+enum Platform {
+  IOS
+  ANDROID
+}
+
+model Artifact {
+  id          String       @id @default(uuid())
+  buildId     String
+  type        ArtifactType
+  downloadUrl String
+  sizeBytes   BigInt
+  createdAt   DateTime     @default(now())
+
+  build Build @relation(fields: [buildId], references: [id], onDelete: Restrict)
+
+  @@index([buildId])
+}
+
+enum ArtifactType {
+  APK
+  AAB
+  IPA
+  DSYM
+}
+
+model Diagnostic {
+  id           String @id @default(uuid())
+  buildId      String @unique
+  rootCause    String @db.Text
+  suggestedFix String @db.Text
+  confidence   Float
+
+  build Build @relation(fields: [buildId], references: [id], onDelete: Restrict)
+}
+
+model BuildLog {
+  id           String  @id @default(uuid())
+  buildId      String  @unique
+  s3BucketPath String
+  lineCount    Int
+  hasWarnings  Boolean
+
+  build Build @relation(fields: [buildId], references: [id], onDelete: Restrict)
+}

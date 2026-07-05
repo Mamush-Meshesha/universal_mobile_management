@@ -1,0 +1,65 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/project-client"
+}
+
+model Project {
+  id             String    @id @default(uuid())
+  organizationId String
+  name           String
+  repoUrl        String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  stacks  ProjectStack[]
+  envVars EnvironmentVariable[]
+
+  @@index([organizationId, deletedAt])
+}
+
+model StackType {
+  id          String         @id @default(uuid())
+  name        String         @unique
+  description String?
+  projects    ProjectStack[]
+}
+
+model ProjectStack {
+  projectId    String
+  stackTypeId  String
+  stackVersion String
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  stackType StackType @relation(fields: [stackTypeId], references: [id], onDelete: Restrict)
+
+  @@id([projectId, stackTypeId])
+}
+
+model EnvironmentVariable {
+  id             String @id @default(uuid())
+  projectId      String
+  key            String
+  encryptedValue String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, key])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  entityId    String
+  entityType  String
+  action      String
+  performedBy String
+  changes     Json
+  createdAt   DateTime @default(now())
+
+  @@index([entityId, entityType])
+  @@index([performedBy])
+}

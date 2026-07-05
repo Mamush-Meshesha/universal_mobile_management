@@ -20,7 +20,7 @@ services:
       - redisdata_dev:/data
 
   kafka:
-    image: docker.redpanda.com/vectorized/redpanda:latest
+    image: docker.redpanda.com/redpandadata/redpanda:latest
     command:
       - redpanda start
       - --smp 1
