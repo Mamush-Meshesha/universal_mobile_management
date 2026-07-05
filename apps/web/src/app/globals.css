@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), "Inter", "sans-serif";
+  --font-heading: var(--font-outfit), "Outfit", "sans-serif";
+}
+
+@utility glass {
+  background-color: rgb(255 255 255 / 0.05);
+  backdrop-filter: blur(24px);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+.glass-hover {
+  transition-property: all;
+  transition-duration: 300ms;
+}
+.glass-hover:hover {
+  background-color: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+@utility text-gradient {
+  background-clip: text;
+  color: transparent;
+  background-image: linear-gradient(to right, var(--color-indigo-400), var(--color-cyan-400));
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0B0F19;
+  background-image: radial-gradient(circle at 50% 0%, #1e1b4b 0%, transparent 50%),
+                    radial-gradient(circle at 100% 100%, #064e3b 0%, transparent 50%);
+  background-attachment: fixed;
+}
