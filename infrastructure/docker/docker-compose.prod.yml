@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ump
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+
+  service-auth:
+    build:
+      context: ../../
+      dockerfile: infrastructure/docker/Dockerfile.microservice
+      args:
+        SCOPE: "@ump/service-auth"
+        APP_DIR: "service-auth"
+    environment:
+      - AUTH_DATABASE_URL=postgresql://root:password@postgres:5432/ump
+    depends_on:
+      - postgres
+
+  service-project:
+    build:
+      context: ../../
+      dockerfile: infrastructure/docker/Dockerfile.microservice
+      args:
+        SCOPE: "@ump/service-project"
+        APP_DIR: "service-project"
+    environment:
+      - PROJECT_DATABASE_URL=postgresql://root:password@postgres:5432/ump
+    depends_on:
+      - postgres
+
+  web:
+    build:
+      context: ../../
+      dockerfile: infrastructure/docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata_prod:

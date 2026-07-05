@@ -1,0 +1,92 @@
+name: UMP Enterprise CI/CD
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  lint-and-test:
+    name: Lint & Unit Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        # Turborepo smartly lints only what changed
+        run: npx turbo run lint
+      - name: Unit Tests
+        run: npx turbo run test
+
+  integration-test:
+    name: API Integration Tests
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Ephemeral Databases
+        run: docker compose -f infrastructure/docker/docker-compose.test.yml up -d
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Push Prisma Schemas to Test DB
+        run: npx turbo run db:push
+        env:
+          AUTH_DATABASE_URL: postgresql://root:password@localhost:5432/ump_test
+          PROJECT_DATABASE_URL: postgresql://root:password@localhost:5432/ump_test
+          BUILD_DATABASE_URL: postgresql://root:password@localhost:5432/ump_test
+      - name: Run Integration Tests
+        run: npx turbo run test:integration
+        env:
+          AUTH_DATABASE_URL: postgresql://root:password@localhost:5432/ump_test
+          PROJECT_DATABASE_URL: postgresql://root:password@localhost:5432/ump_test
+          BUILD_DATABASE_URL: postgresql://root:password@localhost:5432/ump_test
+
+  build-and-push:
+    name: Build & Push Docker Images
+    needs: integration-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      # NOTE: In a real environment, configure AWS ECR Login here.
+      # - name: Login to Amazon ECR
+      #   uses: aws-actions/amazon-ecr-login@v2
+      
+      - name: Build Auth Service
+        run: |
+          docker build \
+            --file infrastructure/docker/Dockerfile.microservice \
+            --build-arg SCOPE=@ump/service-auth \
+            --build-arg APP_DIR=service-auth \
+            -t ump/service-auth:${{ github.sha }} .
+            
+      - name: Build Project Service
+        run: |
+          docker build \
+            --file infrastructure/docker/Dockerfile.microservice \
+            --build-arg SCOPE=@ump/service-project \
+            --build-arg APP_DIR=service-project \
+            -t ump/service-project:${{ github.sha }} .
+            
+      - name: Build Web Dashboard
+        run: |
+          docker build \
+            --file infrastructure/docker/Dockerfile.web \
+            -t ump/web:${{ github.sha }} .
+            
+      # NOTE: docker push commands would be executed here.

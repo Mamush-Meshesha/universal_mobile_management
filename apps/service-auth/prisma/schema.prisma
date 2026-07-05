@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/auth-client"
+}
+
+model User {
+  id            String             @id @default(uuid())
+  email         String             @unique
+  passwordHash  String?            
+  ssoProviderId String?            
+  status        UserStatus         @default(ACTIVE)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  deletedAt     DateTime?          
+
+  sessions      Session[]
+  organizations UserOrganization[]
+
+  @@index([email, deletedAt])
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt]) 
+}
+
+model Organization {
+  id        String             @id @default(uuid())
+  name      String
+  createdAt DateTime           @default(now())
+  deletedAt DateTime?          
+  members   UserOrganization[]
+}
+
+model Role {
+  id          String             @id @default(uuid())
+  name        String             @unique 
+  permissions String[]           
+  users       UserOrganization[]
+}
+
+model UserOrganization {
+  userId         String
+  organizationId String
+  roleId         String
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  role           Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, organizationId])
+  @@index([organizationId])
+}
+
+model AuditLog {
+  id              String   @id @default(uuid())
+  entityId        String   
+  entityType      String   
+  action          String   
+  performedBy     String   
+  changes         Json     
+  createdAt       DateTime @default(now())
+
+  @@index([entityId, entityType])
+  @@index([performedBy])
+}
